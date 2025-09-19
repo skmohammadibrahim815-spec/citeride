@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CiteRide</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<style>
+:root {
+  --color-black: #222;
+  --color-white: #fff;
+  --content-color: var(--color-black);
+  --content-background: var(--color-white);
+  --primary-gradient: linear-gradient(90deg, #22c1c3, #6dd5ed);
+  --soft-shadow: 0 2px 12px rgba(60, 80, 200, 0.23);
+  --btn-radius: 32px;
+  --icon-size: 1.3em;
+  --color-fav: #fd7474;
+  --color-notify: #ffaf31;
+}
+html {
+  box-sizing: border-box;
+}
+*, *::before, *::after {
+  box-sizing: inherit;
+}
+* {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  scrollbar-color: transparent transparent;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+body, html {
+  margin: 0; padding: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: var(--content-background);
+  color: var(--content-color);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.4;
+  user-select: none;
+}
+#lang-selector {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 1100;
+}
+#lang-selector button {
+  font-size: 1.2em;
+  margin: 0 3px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  border: none;
+  background: var(--color-white);
+  cursor: pointer;
+  box-shadow: var(--soft-shadow);
+  transition: transform 0.15s ease;
+}
+#lang-selector button:hover, #lang-selector button:focus {
+  outline: none;
+  transform: scale(1.1);
+  box-shadow: 0 4px 18px rgba(60,80,200,0.35);
+}
+.hero-bg {
+  background: url('https://images.unsplash.com/photo-1482062364825-616fd23b8fc1?auto=format&fit=cover&w=1200&q=80') no-repeat center center;
+  position: fixed;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  filter: brightness(0.65);
+  user-select: none;
+}
+.centered-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  position: relative;
+  padding: 0 1rem;
+  text-align: center;
+}
+.hidden {
+  display: none !important;
+}
+.landing-content {
+  max-width: 320px;
+  user-select: none;
+}
+.app-title {
+  font-size: 3.25rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+  letter-spacing: 2px;
+  color: #1272cc;
+  text-shadow: 0 2px 8px rgba(60, 40, 200, 0.25);
+}
+.app-tagline {
+  font-size: 1.25rem;
+  margin-bottom: 3rem;
+  color: #17334f;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+.primary-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 18px 48px;
+  font-size: 1.25rem;
+  border-radius: var(--btn-radius);
+  border: none;
+  background: var(--primary-gradient);
+  color: var(--color-white);
+  cursor: pointer;
+  box-shadow: var(--soft-shadow);
+  transition: background 0.3s ease;
+  user-select: none;
+}
+.primary-btn:hover, .primary-btn:focus {
+  background: linear-gradient(90deg, #18a5a7, #4bb3da);
+  outline: none;
+  box-shadow: 0 3px 15px rgba(60, 80, 240, 0.4);
+}
+.secondary-btn {
+  font-size: 1rem;
+  border: none;
+  background: none;
+  color: #0366d6;
+  cursor: pointer;
+  margin-left: 1rem;
+  padding: 10px 20px;
+  user-select: none;
+}
+.secondary-btn:hover, .secondary-btn:focus {
+  text-decoration: underline;
+  outline: none;
+}
+#onboarding #onboard-img {
+  height: 180px;
+  font-size: 6rem;
+  margin-bottom: 1rem;
+  user-select: none;
+}
+#onboarding #onboard-caption {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 2rem;
+}
+header {
+  max-width: 980px;
+  padding: 22px 12px 6px 12px;
+  margin: 0 auto;
+  display: flex;
+  background: var(--color-white);
+  box-shadow: 0 1px 8px rgba(0,12,40,0.05);
+  border-radius: 0 0 24px 24px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+}
+#city-select, #search-bar {
+  font-size: 1.2rem;
+  border-radius: 20px;
+  border: 1px solid #c0ecff;
+  padding: 8px 18px;
+  margin-right: 8px;
+  outline: none;
+  min-width: 180px;
+  flex-grow: 1;
+  transition: border-color 0.3s ease;
+}
+#city-select:focus, #search-bar:focus {
+  border-color: #1272cc;
+  box-shadow: 0 0 8px #79b9f9;
+}
+main {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  min-height: 75vh;
+  max-width: 1200px;
+  margin: 1.5rem auto 2rem;
+  padding: 0 12px;
+  box-sizing: border-box;
+  gap: 1rem;
+}
+#favs-list, #bus-list-panel {
+  width: 300px;
+  min-width: 180px;
+  background: #f3fbff;
+  border-radius: 18px;
+  box-shadow: 0 2px 8px rgba(30,22,66,0.08);
+  padding: 12px;
+  font-size: 1rem;
+  overflow-y: auto;
+  user-select: none;
+}
+#favs-list h3 {
+  margin: 0 0 10px 0;
+  font-size: 1.15rem;
+  color: #2b76d6;
+  font-weight: 600;
+}
+#favs-ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+#favs-ul li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+#favs-ul li:hover {
+  background: #cdf8ff;
+}
+#favs-ul li em {
+  color: #555;
+}
+.heart {
+  font-size: var(--icon-size);
+  color: var(--color-fav);
+  cursor: pointer;
+  user-select: none;
+  margin-left: 8px;
+  transition: transform 0.15s ease;
+}
+.heart:hover {
+  transform: scale(1.2);
+}
+.bus-li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e1eeff;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease;
+}
+.bus-li:last-child {
+  border-bottom: none;
+}
+.bus-li:hover {
+  background: #d7f1ff;
+}
+.bus-route {
+  font-size: 1.3rem;
+  color: #134c89;
+  font-weight: 700;
+  flex-shrink: 0;
+  min-width: 60px;
+}
+.bus-eta {
+  font-size: 1.1rem;
+  color: #17a88c;
+  margin-left: 8px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.bus-occup {
+  margin: 0 12px;
+  font-size: var(--icon-size);
+  flex-shrink: 0;
+}
+.notify-btn {
+  background: none;
+  border: none;
+  color: var(--color-notify);
+  font-size: 1.4rem;
+  margin-left: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.notify-btn:hover, .notify-btn:focus {
+  transform: scale(1.2);
+  outline: none;
+}
+#map {
+  flex: 1;
+  min-width: 0;
+  min-height: 380px;
+  border-radius: 30px;
+  box-shadow: 0 2px 12px rgba(40, 160, 220, 0.13);
+  user-select: none;
+}
+.popup-card {
+  position: fixed;
+  bottom: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--color-white);
+  border-radius: 20px;
+  box-shadow: 0 3px 32px rgba(20,50,100,0.19);
+  padding: 28px 18px;
+  z-index: 1200;
+  min-width: 240px;
+  max-width: 90vw;
+  text-align: center;
+  font-size: 1.15rem;
+  user-select: none;
+}
+.popup-card button.primary-btn {
+  margin-top: 15px;
+}
+@media (max-width: 850px) {
+  main {
+    flex-direction: column;
+  }
+  #favs-list, #bus-list-panel {
+    width: 92vw;
+    margin: 0 auto 1rem;
+    min-height: 100px;
+  }
+}
+@media (max-width: 499px) {
+  .app-title { font-size: 2.2rem; }
+  .app-tagline { font-size: 1rem; }
+  .centered-section { padding-top: 20vh; }
+  header { flex-direction: column; align-items: stretch; }
+  #map { min-height: 290px; border-radius: 16px; }
+  #city-select, #search-bar {
+    margin-right: 0;
+    margin-bottom: 12px;
+    min-width: 100%;
+  }
+}
+</style>
+</head>
+<body>
+<div id="lang-selector" role="region" aria-label="Language selector">
+  <button data-lang="en" aria-label="English">EN</button>
+  <button data-lang="te" aria-label="Telugu">TE</button>
+  <button data-lang="hi" aria-label="Hindi">HI</button>
+</div>
+<section id="landing" class="centered-section" aria-label="Landing page">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="landing-content">
+    <h1 class="app-title">CiteRide</h1>
+    <p class="app-tagline">Real-time APSRTC City Bus Tracking for Everyone</p>
+    <button id="get-started-btn" class="primary-btn" aria-label="Get Started">Get Started</button>
+  </div>
+</section>
+<section id="onboarding" class="centered-section hidden" aria-label="Onboarding steps">
+  <div id="onboard-img" aria-hidden="true"></div>
+  <p id="onboard-caption"></p>
+  <button id="onboard-next-btn" class="primary-btn">Next</button>
+  <button id="onboard-skip-btn" class="secondary-btn">Skip</button>
+</section>
+<section id="main-ui" class="hidden" aria-label="Main application interface">
+  <header>
+    <select id="city-select" aria-label="Select city"></select>
+    <input id="search-bar" type="search" aria-label="Search route or stop" placeholder="Search route or stop" />
+  </header>
+  <main>
+    <aside id="favs-list" aria-label="Favorite bus routes">
+      <h3>Favourites</h3>
+      <ul id="favs-ul"></ul>
+    </aside>
+    <div id="map" aria-label="Bus tracking map" role="application" tabindex="0"></div>
+    <aside id="bus-list-panel" aria-label="Available buses"></aside>
+  </main>
+</section>
+<div id="bus-popup" class="popup-card hidden" role="dialog" aria-modal="true" aria-labelledby="bus-popup-title" tabindex="-1"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+(() => {
+const LANGS = {
+  en: { title: 'CiteRide', tagline: 'Real-time APSRTC City Bus Tracking for Everyone',
+        onboard: [ {img:'🗺️', caption:'Pick your city'}, {img:'🔍', caption:'Find your bus'}, {img:'🔔', caption:'Get alerts'} ],
+        search_placeholder: "Search route or stop",
+        favourites: "Favourites",
+        get_started: "Get Started",
+        skip: "Skip", next: "Next"
+      },
+  te: { title: 'సైట్‌రైడ్', tagline: 'ప్రతి ఒక్కరి కోసం APSRTC నగర బస్సు ట్రాకింగ్',
+        onboard: [ {img:'🗺️', caption:'మీ నగరం ఎంచుకోండి'}, {img:'🔍', caption:'మీ బస్సు కనుగొనండి'}, {img:'🔔', caption:'అలర్ట్స్ పొందండి'} ],
+        search_placeholder: "రూట్ లేదా బస్ పేరు",
+        favourites: "ప్రియమైనవి",
+        get_started: "ప్రారంభించండి",
+        skip: "దాటి వేయండి", next: "తర్వాత"
+      },
+  hi: { title: 'साइटराइड', tagline: 'सभी के लिए APSRTC बस ट्रैकिंग',
+        onboard: [ {img:'🗺️', caption:'अपना शहर चुनें'}, {img:'🔍', caption:'अपनी बस खोजें'}, {img:'🔔', caption:'अलर्ट पाएं'} ],
+        search_placeholder: "रूट या बस स्टॉप खोजें",
+        favourites: "पसंदीदा",
+        get_started: "शुरू करें",
+        skip: "छोड़ें", next: "आगे"
+      }
+};
+let currLang = 'en';
+let busMarkers = {};
+let busesData = [];
+let polling = null;
+let favRoutes = JSON.parse(localStorage.getItem('favs')||'[]');
+const landing = document.getElementById('landing');
+const onboarding = document.getElementById('onboarding');
+const mainui = document.getElementById('main-ui');
+const getStartedBtn = document.getElementById('get-started-btn');
+const langSel = document.getElementById('lang-selector');
+const favsUl = document.getElementById('favs-ul');
+const citySel = document.getElementById('city-select');
+const searchBar = document.getElementById('search-bar');
+const busListPanel = document.getElementById('bus-list-panel');
+const popup = document.getElementById('bus-popup');
+
+function localize() {
+  document.querySelector('.app-title').innerText = LANGS[currLang].title;
+  document.querySelector('.app-tagline').innerText = LANGS[currLang].tagline;
+  getStartedBtn.innerText = LANGS[currLang].get_started;
+  searchBar.placeholder = LANGS[currLang].search_placeholder;
+  document.querySelector('#favs-list h3').innerText = LANGS[currLang].favourites;
+}
+function switchLang(l) { currLang = l; localStorage.setItem('lang', l); localize(); }
+langSel.addEventListener('click', e => { if(e.target.dataset.lang) switchLang(e.target.dataset.lang); });
+const storedLang = localStorage.getItem('lang');
+if(storedLang && LANGS[storedLang]) switchLang(storedLang);
+
+function onboardingFlow() {
+  let idx = 0;
+  function showStep(i) {
+    document.getElementById('onboard-img').innerText = LANGS[currLang].onboard[i].img;
+    document.getElementById('onboard-caption').innerText = LANGS[currLang].onboard[i].caption;
+    document.getElementById('onboard-next-btn').innerText = LANGS[currLang].next;
+    document.getElementById('onboard-skip-btn').innerText = LANGS[currLang].skip;
+  }
+  showStep(idx);
+  onboarding.classList.remove('hidden');
+  document.getElementById('onboard-next-btn').onclick = () => {
+    idx++;
+    if(idx === 3) { onboarding.classList.add('hidden'); mainui.classList.remove('hidden'); initApp(); }
+    else showStep(idx);
+  }
+  document.getElementById('onboard-skip-btn').onclick = () => { onboarding.classList.add('hidden'); mainui.classList.remove('hidden'); initApp(); }
+}
+getStartedBtn.onclick = () => { landing.classList.add('hidden'); onboardingFlow(); };
+
+function renderFavs() {
+  favsUl.innerHTML = '';
+  for(let r of favRoutes) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${r}</span> <span class="heart" title="Remove favourite route">&#9829;</span>`;
+    li.querySelector('.heart').onclick = () => {
+      favRoutes = favRoutes.filter(rr=>rr!==r);
+      localStorage.setItem('favs', JSON.stringify(favRoutes));
+      renderFavs();
+      renderBusList();
+    }
+    li.onclick = () => {
+      const bus = busesData.find(b => b.routeNum === r);
+      if(bus && bus.lat && bus.lng) {
+        map.setView([bus.lat, bus.lng], 16, {animate:true});
+        openPopup(bus);
+      }
+    };
+    favsUl.appendChild(li);
+  }
+  if(!favsUl.innerHTML) favsUl.innerHTML = `<li><em>No favourites</em></li>`;
+}
+
+function occupIcon(level) {
+  if(level === 'LOW') return '🟢';
+  if(level === 'MEDIUM') return '🟠';
+  return '🔴';
+}
+function toggleFav(route) {
+  if(favRoutes.includes(route))
+    favRoutes = favRoutes.filter(r=>r!==route);
+  else favRoutes.push(route);
+  localStorage.setItem('favs', JSON.stringify(favRoutes));
+  renderFavs(); renderBusList();
+}
+function mockNotify(routeNum) {
+  alert(`${LANGS[currLang].title}: Alert set for bus ${routeNum} (demo)`);
+}
+function openPopup(bus) {
+  popup.innerHTML = `
+    <strong id="bus-popup-title" style="font-size:1.4em;">${bus.routeNum}</strong><br>
+    <span>${bus.city}</span><br>
+    <span>ETA: <b>${bus.eta} min</b></span><br>
+    <span>Occupancy: <b>${bus.occupancy}</b></span><br>
+    <span>Seats left: <b>${bus.seatsLeft}</b></span><br>
+    <button onclick="document.getElementById('bus-popup').classList.add('hidden')" class="primary-btn" style="margin-top:15px">Close</button>
+  `;
+  popup.classList.remove('hidden');
+  popup.focus();
+}
+popup.onclick = (e)=>{ if(e.target === popup) popup.classList.add('hidden'); }
+
+let map, busLayer, stopsLayer, routeLayers;
+function initMap() {
+  map = L.map('map').setView([16.52, 80.64], 13); // Center on Vijayawada
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+  busLayer = L.layerGroup().addTo(map);
+  stopsLayer = L.layerGroup().addTo(map);
+  routeLayers = L.layerGroup().addTo(map);
+}
+function clearStops() {
+  stopsLayer.clearLayers();
+}
+function drawBusRoutes() {
+  routeLayers.clearLayers();
+  busesData.forEach(bus => {
+    if(bus.stops && bus.stops.length > 1){
+      let latlngs = bus.stops.map(stop => [stop.lat, stop.lng]);
+      let routeLine = L.polyline(latlngs, {
+        color: '#1272cc',
+        weight: 6,
+        opacity: 0.4,
+        dashArray: '10,10'
+      }).addTo(routeLayers);
+      routeLine.on('click', ()=>{
+        map.fitBounds(routeLine.getBounds(), {padding: [50,50], animate:true});
+        openPopup(bus);
+      });
+    }
+  });
+}
+function updateMap() {
+  busLayer.clearLayers();
+  clearStops();
+  routeLayers.clearLayers();
+  drawBusRoutes();
+  busesData.filter(filterFn).forEach(bus => {
+    const busMarker = L.marker([bus.lat, bus.lng], {
+      icon: L.divIcon({className:'busMarker', html:'🚌', iconSize: [30,30]})
+    }).addTo(busLayer).on('click', () => openPopup(bus));
+    busMarkers[bus.routeNum] = busMarker;
+    if (bus.stops) {
+      bus.stops.forEach(stop => {
+        L.marker([stop.lat, stop.lng], {
+          icon: L.divIcon({
+            className: 'stopMarker',
+            html: '<span style="font-size:22px;color:#1976d2;">⏺️</span>',
+            iconSize: [22,22]
+          })
+        }).addTo(stopsLayer).bindPopup(`<strong>${stop.name}</strong>`);
+      });
+    }
+  });
+}
+function filterFn(bus) {
+  const s = searchBar.value.trim().toLowerCase();
+  return !s
+    || bus.routeNum.toLowerCase().includes(s)
+    || (bus.stops && bus.stops.some(stop => stop.name.toLowerCase().includes(s)));
+}
+function loadCities() {
+  const cities = [
+    { id: 'vja', name: 'Vijayawada' }
+  ];
+  citySel.innerHTML = '';
+  cities.forEach(c => {
+    let opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = c.name;
+    citySel.appendChild(opt);
+  });
+}
+citySel.onchange = () => loadBuses();
+function renderBusList() {
+  busListPanel.innerHTML = '';
+  busesData.filter(filterFn).forEach(bus => {
+    const li = document.createElement('div');
+    li.className = 'bus-li';
+    li.innerHTML = `
+      <span class="bus-route">${bus.routeNum}</span>
+      <span class="bus-eta">${bus.eta} min</span>
+      <span class="bus-occup">${occupIcon(bus.occupancy)}</span>
+      <button class="notify-btn" title="Notify"><span>🔔</span></button>
+      <span class="heart" title="Toggle favourite">${favRoutes.includes(bus.routeNum) ? '❤️' : '🤍'}</span>
+    `;
+    li.querySelector('.notify-btn').onclick = e => { e.stopPropagation(); mockNotify(bus.routeNum); }
+    li.querySelector('.heart').onclick = e => { e.stopPropagation(); toggleFav(bus.routeNum); }
+    li.onclick = () => {
+      openPopup(bus);
+      if(bus.lat && bus.lng) map.setView([bus.lat, bus.lng], 16, {animate:true});
+    };
+    busListPanel.appendChild(li);
+  });
+}
+searchBar.oninput = () => { renderBusList(); updateMap(); }
+function initApp() {
+  renderFavs();
+  localize();
+  loadCities();
+  searchBar.value = '';
+  if(!map) initMap();
+  citySel.value = 'vja';
+  polling && clearInterval(polling);
+  loadBuses();
+  polling = setInterval(loadBuses, 7000);
+}
+function loadBuses() {
+  const cid = citySel.value || 'vja';
+  busesData = randomBusData(cid);
+  renderBusList();
+  updateMap();
+}
+function occupIcon(level) {
+  if(level === 'LOW') return '🟢';
+  if(level === 'MEDIUM') return '🟠';
+  return '🔴';
+}
+function toggleFav(route) {
+  if(favRoutes.includes(route))
+    favRoutes = favRoutes.filter(r=>r!==route);
+  else favRoutes.push(route);
+  localStorage.setItem('favs', JSON.stringify(favRoutes));
+  renderFavs(); renderBusList();
+}
+window.onload = function() {
+  if(window.innerWidth < 600) document.body.classList.add('mobile');
+}
+
+// Simulated Vijayawada city ordinary bus data with Mg Road stops
+function randomBusData(city) {
+  if(city !== 'vja') return [];
+  return [
+    {
+      routeNum:'1',
+      lat:16.5165,lng:80.6355,
+      eta:4,
+      occupancy:'MEDIUM',
+      seatsLeft:20,
+      city:'Vijayawada',
+      stops:[
+        {name:'Bus Station', lat:16.5177,lng:80.6334},
+        {name:'Bandare Lakulu', lat:16.5171,lng:80.6368},
+        {name:'Raghavya Park', lat:16.5154,lng:80.6387},
+        {name:'Collector Office', lat:16.5138,lng:80.6408},
+        {name:'PWD Grounds', lat:16.5110,lng:80.6425},
+        {name:'Stadium', lat:16.5089,lng:80.6446},
+        {name:'PVP Square', lat:16.5073,lng:80.6471},
+        {name:'Mall', lat:16.5058,lng:80.6489},
+        {name:'Kandari Hotel', lat:16.5039,lng:80.6507},
+        {name:'BigC', lat:16.5020,lng:80.6532},
+        {name:'Benz Circle', lat:16.5011,lng:80.6568},
+        {name:'Eenadu', lat:16.4989,lng:80.6582},
+        {name:'NTR', lat:16.4979,lng:80.6603},
+        {name:'High School Road', lat:16.4958,lng:80.6617},
+        {name:'Autonagar Gate', lat:16.4939,lng:80.6642},
+        {name:'Autonagar Checkpost', lat:16.4911,lng:80.6660},
+        {name:'Time Hospital', lat:16.4889,lng:80.6683},
+        {name:'Kanuru', lat:16.4862,lng:80.6701},
+        {name:'VR Siddhartha Engineering College', lat:16.4828,lng:80.6723}
+      ]
+    }
+  ];
+}
+})();
+</script>
+</body>
+</html>
